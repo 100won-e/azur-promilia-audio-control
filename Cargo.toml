@@ -1,0 +1,30 @@
+[package]
+name = "azur_promilia_audio_control"
+version = "1.4.0"
+edition = "2021"
+
+[dependencies]
+eframe = "0.29"
+tray-icon = "0.19"
+image = { version = "0.25", default-features = false, features = ["png"] }
+sysinfo = "0.30"
+winreg = "0.52"
+windows = { version = "0.58", features = [
+    "Win32_Foundation",
+    "Win32_Media_Audio",
+    "Win32_Media_Audio_Endpoints",
+    "Win32_Security",
+    "Win32_System_Com",
+    "Win32_System_Threading",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+winres = "0.1"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
