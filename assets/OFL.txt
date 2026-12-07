@@ -3,25 +3,6 @@ Copyright (c) KERIS (https://www.keris.or.kr/).
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
 https://openfontlicense.org
-
-SIL Open Font License Official Text
- 
-
-Text of OFL version 1.1 with example header containing copyright and RFN statements
- 
-
-Copyright (c) <dates>, <Copyright Holder> (<URL|email>),
-with Reserved Font Name <Reserved Font Name>.
-
-Copyright (c) <dates>, <additional Copyright Holder> (<URL|email>),
-with Reserved Font Name <additional Reserved Font Name>.
-
-Copyright (c) <dates>, <additional Copyright Holder> (<URL|email>).
- 
-
-This Font Software is licensed under the SIL Open Font License, Version 1.1.
-This license is copied below, and is also available with a FAQ at:
-https://openfontlicense.org
  
 
 -———————————————————————
