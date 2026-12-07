@@ -15,3 +15,9 @@ alt_tab_mute_error.log
 # 편집기 설정
 .vscode/
 .idea/
+
+target/
+dist/
+*.log
+*.log.old
+config.txt
