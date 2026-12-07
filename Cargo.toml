@@ -1,7 +1,13 @@
 [package]
 name = "azur_promilia_audio_control"
-version = "1.4.0"
+version = "1.4.2"
 edition = "2021"
+description = "게임 창이 비활성화되면 게임 소리를 음소거하거나 줄이는 Windows 트레이 도구"
+license = "MIT"
+repository = "https://github.com/100won-e/azur-promilia-audio-control"
+readme = "README.md"
+keywords = ["windows", "audio", "tray", "game"]
+categories = ["multimedia::audio"]
 
 [dependencies]
 eframe = "0.29"
