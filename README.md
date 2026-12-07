@@ -30,12 +30,16 @@
 
 ## 폰트
 
-이 프로그램은 학교안심 별빛하늘을 사용합니다.
+이 프로그램은 「학교안심 별빛하늘」을 사용합니다.
+
+## AI 사용 고지
+
+이 프로젝트의 코드와 문서는 AI(Claude)의 도움을 받아 작성하고 수정했습니다. 최종 내용과 동작 확인은 작성자가 직접 했습니다.
 
 ## 라이선스
 
 The MIT License (MIT)
-Copyright © 2026 <copyright holders>
+Copyright © 2026 wisoot
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the “Software”), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 
