@@ -809,16 +809,19 @@ struct App {
     sky: Option<SkyCache>,
     stars: Vec<Star>,
     clouds: Vec<Cloud>,
-    initialized: bool,
+    init_frames: u8, // initialized: bool 대신 사용
 }
 
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        if !self.initialized {
-			self.initialized = true;
-			// 실행 방식과 관계없이 처음 한 번은 트레이로 숨긴다.
-			hide_settings_window();
-		}
+        // eframe은 첫 프레임을 그린 뒤 창을 보여 준다.
+        // 그래서 숨김은 두 번째 프레임에서 한 번만 실행한다.
+        if self.init_frames < 2 {
+            self.init_frames += 1;
+            if self.init_frames == 2 {
+                hide_settings_window();
+            }
+        }
 
         // X 버튼은 종료하지 않고 트레이로 숨긴다.
         if ctx.input(|i| i.viewport().close_requested()) {
@@ -1071,7 +1074,7 @@ fn main() -> eframe::Result<()> {
 				sky: None,
 				stars: make_stars(seed),
 				clouds: make_clouds(seed),
-				initialized: false,
+				init_frames: 0,
 			}))
         }),
     )
