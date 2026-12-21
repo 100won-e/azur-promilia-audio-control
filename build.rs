@@ -17,7 +17,7 @@ fn main() {
     }
 
     // Cargo.toml의 version을 그대로 가져온다. 버전은 한 곳에서만 고친다.
-    let version = std::env::var("CARGO_PKG_VERSION").unwrap_or_else(|_| "1.4.2".into());
+    let version = std::env::var("CARGO_PKG_VERSION").unwrap_or_else(|_| "1.4.3".into());
     let file_version = format!("{version}.0");
 
     let mut res = winres::WindowsResource::new();

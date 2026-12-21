@@ -26,8 +26,7 @@ use windows::Win32::System::Com::{
 };
 use windows::Win32::System::Threading::CreateMutexW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, GetForegroundWindow, GetWindowThreadProcessId, SetForegroundWindow, ShowWindow,
-    SW_HIDE, SW_SHOW,
+    FindWindowW, GetForegroundWindow, GetWindowThreadProcessId, ShowWindow, SW_HIDE, SW_SHOWNA,
 };
 
 const GAME_EXE: &str = "AzurPromilia.exe";
@@ -37,6 +36,7 @@ const SCAN_SECS: u64 = 3;
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const RUN_NAME: &str = "AzurPromiliaAudioControl";
 const MUTEX_NAME: &str = "Local\\AzurPromiliaAudioControl";
+const ANIM_FRAME_MS: u64 = 66;
 
 // 글자 색. 어두운 밤하늘 위에서 읽히도록 밝게 잡았다.
 const TEXT: Color32 = Color32::from_rgb(0xf4, 0xf8, 0xff);
@@ -89,6 +89,7 @@ struct Settings {
     mute: bool,
     inactive_volume: u32,
     restore_volume: u32,
+    animation: bool,
 }
 
 type MonitorHandle = Arc<Mutex<Option<JoinHandle<()>>>>;
@@ -657,10 +658,18 @@ fn find_settings_window() -> Option<HWND> {
 fn show_settings_window() {
     if let Some(hwnd) = find_settings_window() {
         unsafe {
-            let _ = ShowWindow(hwnd, SW_SHOW);
-            let _ = SetForegroundWindow(hwnd);
+            // SW_SHOWNA: 창을 보이기만 하고 활성화하지 않는다.
+            // 다른 창에서 입력 중인 한글 조합이 끊기지 않도록 하기 위함이다.
+            let _ = ShowWindow(hwnd, SW_SHOWNA);
         }
     }
+}
+fn log_focus(tag: &str) {
+    if !cfg!(debug_assertions) {
+        return;
+    }
+    let fg = unsafe { GetForegroundWindow() };
+    log_error(&format!("[focus] {tag}: foreground={fg:?}"));
 }
 
 fn hide_settings_window() {
@@ -698,10 +707,11 @@ fn config_path() -> std::path::PathBuf {
 // 파일이 없거나 잘못되어 있으면 기본값을 쓴다.
 fn load_settings() -> Settings {
     let mut s = Settings {
-        mute: true,
-        inactive_volume: 10,
-        restore_volume: 100,
-    };
+		mute: true,
+		inactive_volume: 10,
+		restore_volume: 100,
+		animation: true,
+	};
     if std::fs::metadata(config_path()).map(|m| m.len() > 4096).unwrap_or(true) {
         return s;
     }
@@ -715,6 +725,7 @@ fn load_settings() -> Settings {
         };
         let value = value.trim();
         match key.trim() {
+			"animation" => s.animation = value == "1",
             "mute" => s.mute = value == "1",
             "inactive_volume" => {
                 if let Ok(v) = value.parse::<u32>() {
@@ -735,11 +746,12 @@ fn load_settings() -> Settings {
 // 설정을 파일에 저장한다. 실패해도 프로그램은 계속 돈다.
 fn save_settings(s: Settings) {
     let text = format!(
-        "mute={}\ninactive_volume={}\nrestore_volume={}\n",
-        if s.mute { 1 } else { 0 },
-        s.inactive_volume,
-        s.restore_volume
-    );
+		"mute={}\ninactive_volume={}\nrestore_volume={}\nanimation={}\n",
+		if s.mute { 1 } else { 0 },
+		s.inactive_volume,
+		s.restore_volume,
+		if s.animation { 1 } else { 0 }
+	);
     let path = config_path();
     let tmp = path.with_extension("txt.tmp");
     let result = std::fs::write(&tmp, text).and_then(|_| std::fs::rename(&tmp, &path));
@@ -797,18 +809,16 @@ struct App {
     sky: Option<SkyCache>,
     stars: Vec<Star>,
     clouds: Vec<Cloud>,
-    autostart: bool,
     initialized: bool,
 }
 
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         if !self.initialized {
-            self.initialized = true;
-            if self.autostart {
-                hide_settings_window();
-            }
-        }
+			self.initialized = true;
+			// 실행 방식과 관계없이 처음 한 번은 트레이로 숨긴다.
+			hide_settings_window();
+		}
 
         // X 버튼은 종료하지 않고 트레이로 숨긴다.
         if ctx.input(|i| i.viewport().close_requested()) {
@@ -842,20 +852,28 @@ impl eframe::App for App {
         }
 
         let painter = ctx.layer_painter(LayerId::background());
-        if let Some(sky) = &self.sky {
-            painter.image(
-                sky.tex.id(),
-                screen,
-                Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
-                Color32::WHITE,
-            );
-        }
+		if let Some(sky) = &self.sky {
+			painter.image(
+				sky.tex.id(),
+				screen,
+				Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+				Color32::WHITE,
+			);
+		}
 
-        let time = ctx.input(|i| i.time);
-        draw_stars(&painter, &self.stars, screen.min, screen.size(), time);
-        painter.rect_filled(screen.shrink(8.0), 14.0, PANEL);
-        draw_meteors(&painter, screen.min, screen.size(), time);
-        ctx.request_repaint_after(Duration::from_millis(33));
+		let animate = self.settings.lock().unwrap().animation;
+		let time = ctx.input(|i| i.time);
+
+		if animate {
+			draw_stars(&painter, &self.stars, screen.min, screen.size(), time);
+		}
+
+		painter.rect_filled(screen.shrink(8.0), 14.0, PANEL);
+
+		if animate {
+			draw_meteors(&painter, screen.min, screen.size(), time);
+			ctx.request_repaint_after(Duration::from_millis(ANIM_FRAME_MS));
+		}
 
         let mut s = *self.settings.lock().unwrap();
         let mut changed = false;
@@ -907,6 +925,17 @@ impl eframe::App for App {
 
                 if ui
                     .checkbox(
+                        &mut s.animation,
+                        RichText::new("배경 애니메이션").size(13.0).color(TEXT),
+                    )
+                    .changed()
+                {
+                    changed = true;
+                }
+                ui.add_space(8.0);
+
+                if ui
+                    .checkbox(
                         &mut startup,
                         RichText::new("Windows 시작 시 자동 실행").size(13.0).color(TEXT),
                     )
@@ -951,7 +980,6 @@ fn main() -> eframe::Result<()> {
         return Ok(());
     };
 
-    let autostart = std::env::args().any(|a| a == "--autostart");
 
     let settings = Arc::new(Mutex::new(load_settings()));
     let stop = Arc::new(AtomicBool::new(false));
@@ -984,14 +1012,15 @@ fn main() -> eframe::Result<()> {
     let quit_id = quit_item.id().clone();
 
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_inner_size([340.0, 320.0])
-            .with_resizable(false)
-            .with_visible(false)
-            .with_title(WINDOW_TITLE)
-            .with_icon(window_icon),
-        ..Default::default()
-    };
+    viewport: egui::ViewportBuilder::default()
+        .with_inner_size([340.0, 320.0])
+        .with_resizable(false)
+        .with_visible(false)
+        .with_active(false)
+        .with_title(WINDOW_TITLE)
+        .with_icon(window_icon),
+    ..Default::default()
+	};
 
     eframe::run_native(
         WINDOW_TITLE,
@@ -1035,16 +1064,15 @@ fn main() -> eframe::Result<()> {
 
             let seed = new_seed();
             Ok(Box::new(App {
-                settings,
-                mute_item,
-                _tray: tray,
-                startup: is_startup_enabled(),
-                sky: None,
-                stars: make_stars(seed),
-                clouds: make_clouds(seed),
-                autostart,
-                initialized: false,
-            }))
+				settings,
+				mute_item,
+				_tray: tray,
+				startup: is_startup_enabled(),
+				sky: None,
+				stars: make_stars(seed),
+				clouds: make_clouds(seed),
+				initialized: false,
+			}))
         }),
     )
 }
